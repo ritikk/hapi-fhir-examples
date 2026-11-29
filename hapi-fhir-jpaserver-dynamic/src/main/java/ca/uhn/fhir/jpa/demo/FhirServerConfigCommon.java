@@ -1,22 +1,30 @@
 package ca.uhn.fhir.jpa.demo;
 
 import java.sql.SQLException;
+import java.util.Arrays;
 import java.util.Properties;
 
-import javax.persistence.EntityManagerFactory;
+import jakarta.persistence.EntityManagerFactory;
 import javax.sql.DataSource;
 
 import ca.uhn.fhir.context.FhirContext;
-import ca.uhn.fhir.jpa.config.BaseConfig;
-import ca.uhn.fhir.jpa.util.DerbyTenSevenHapiFhirDialect;
+import ca.uhn.fhir.jpa.api.config.JpaStorageSettings;
+import ca.uhn.fhir.jpa.config.util.HapiEntityManagerFactoryUtil;
+import ca.uhn.fhir.jpa.model.config.PartitionSettings;
+import ca.uhn.fhir.jpa.model.config.SubscriptionSettings;
+import ca.uhn.fhir.jpa.model.dialect.HapiFhirDerbyDialect;
+import ca.uhn.fhir.jpa.model.dialect.HapiFhirMySQLDialect;
+import ca.uhn.fhir.jpa.model.dialect.HapiFhirPostgresDialect;
 import org.apache.commons.dbcp2.BasicDataSource;
-import org.apache.commons.lang3.time.DateUtils;
+import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.core.env.Environment;
 import org.springframework.orm.jpa.JpaTransactionManager;
 import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import org.springframework.web.filter.CorsFilter;
 
-import ca.uhn.fhir.jpa.dao.DaoConfig;
-import ca.uhn.fhir.jpa.search.LuceneSearchMappingFactory;
+import ca.uhn.fhir.jpa.search.HapiHSearchAnalysisConfigurers;
 import ca.uhn.fhir.rest.server.interceptor.LoggingInterceptor;
 import ca.uhn.fhir.rest.server.interceptor.ResponseHighlighterInterceptor;
 
@@ -33,15 +41,39 @@ public class FhirServerConfigCommon {
 
 	/**
 	 * Configure FHIR properties around the the JPA server via this bean
+	 * (JpaStorageSettings replaces the DaoConfig of older HAPI FHIR releases; the
+	 * deprecated subscription poll settings no longer exist)
 	 */
-	@SuppressWarnings("deprecation")
-	public static DaoConfig getDaoConfig() {
-		DaoConfig daoConfig = new DaoConfig();
-		daoConfig.setSubscriptionEnabled(true);
-		daoConfig.setSubscriptionPollDelay(5000);
-		daoConfig.setSubscriptionPurgeInactiveAfterMillis(DateUtils.MILLIS_PER_HOUR);
-		daoConfig.setAllowMultipleDelete(true);
-		return daoConfig;
+	public static JpaStorageSettings getDaoConfig() {
+		JpaStorageSettings storageSettings = new JpaStorageSettings();
+		storageSettings.setAllowMultipleDelete(true);
+		return storageSettings;
+	}
+
+	public static PartitionSettings getPartitionSettings() {
+		return new PartitionSettings();
+	}
+
+	public static SubscriptionSettings getSubscriptionSettings() {
+		return new SubscriptionSettings();
+	}
+
+	/**
+	 * Cross Origin Resource Sharing (CORS) support, equivalent to the settings previously
+	 * passed to the (javax-only) org.ebaysf.web.cors.CORSFilter
+	 */
+	public static CorsFilter getCorsFilter() {
+		CorsConfiguration config = new CorsConfiguration();
+		config.addAllowedOriginPattern("*");
+		config.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+		config.setAllowedHeaders(Arrays.asList("X-FHIR-Starter", "Origin", "Accept", "X-Requested-With", "Content-Type",
+				"Access-Control-Request-Method", "Access-Control-Request-Headers"));
+		config.setExposedHeaders(Arrays.asList("Location", "Content-Location"));
+		config.setAllowCredentials(true);
+		config.setMaxAge(300L);
+		UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+		source.registerCorsConfiguration("/**", config);
+		return new CorsFilter(source);
 	}
 
 	/**
@@ -72,7 +104,7 @@ public class FhirServerConfigCommon {
 		BasicDataSource dataSource = new BasicDataSource();
 		try {
 			if(dbUrl.indexOf("mysql") > -1 ) {
-				dataSource.setDriver(new com.mysql.jdbc.Driver());
+				dataSource.setDriver(new com.mysql.cj.jdbc.Driver());
 			} else if(dbUrl.indexOf("postgres") > -1) {
 				dataSource.setDriver(new org.postgresql.Driver()); 
 			} else if(dbUrl.indexOf("derby") > -1) {
@@ -89,9 +121,9 @@ public class FhirServerConfigCommon {
 		return dataSource;
 	}
 
-	public static LocalContainerEntityManagerFactoryBean getEntityManagerFactory(Environment env, DataSource dataSource, FhirContext theCtx) {
-		LocalContainerEntityManagerFactoryBean retVal = new LocalContainerEntityManagerFactoryBean();
-		BaseConfig.configureEntityManagerFactory(retVal, theCtx);
+	public static LocalContainerEntityManagerFactoryBean getEntityManagerFactory(Environment env, DataSource dataSource, FhirContext theCtx,
+			ConfigurableListableBeanFactory theBeanFactory, JpaStorageSettings theStorageSettings) {
+		LocalContainerEntityManagerFactoryBean retVal = HapiEntityManagerFactoryUtil.newEntityManagerFactory(theBeanFactory, theCtx, theStorageSettings);
 
 		retVal.setPersistenceUnitName("HAPI_PU");
 		retVal.setDataSource(dataSource);
@@ -134,16 +166,16 @@ public class FhirServerConfigCommon {
 		Properties extraProperties = new Properties();
 		String dbUrl = (env.getProperty(Utils.HEROKU_DATABASE_URL) == null)?env.getProperty(Utils.DB_URL):env.getProperty(Utils.HEROKU_DATABASE_URL);
 		if(dbUrl != null && dbUrl.indexOf("mysql") > -1) {
-			extraProperties.put("hibernate.dialect", org.hibernate.dialect.MySQL5Dialect.class.getName());
+			extraProperties.put("hibernate.dialect", HapiFhirMySQLDialect.class.getName());
 			extraProperties.put("hibernate.dialect.storage_engine","innodb");
 		} 
 		else if(dbUrl != null && dbUrl.indexOf("postgres") > -1) {
-			extraProperties.put("hibernate.dialect", org.hibernate.dialect.PostgreSQL9Dialect.class.getName());
+			extraProperties.put("hibernate.dialect", HapiFhirPostgresDialect.class.getName());
 		} 
 		else if(dbUrl != null && dbUrl.indexOf("derby") > -1) {
-			extraProperties.put("hibernate.dialect", DerbyTenSevenHapiFhirDialect.class.getName());
+			extraProperties.put("hibernate.dialect", HapiFhirDerbyDialect.class.getName());
 		} 
-		boolean hibernateCreate = new Boolean(env.getProperty(Utils.HIBERNATE_CREATE));
+		boolean hibernateCreate = Boolean.parseBoolean(env.getProperty(Utils.HIBERNATE_CREATE));
 		logger.info("------DB hibernateCreate: " + hibernateCreate);
 		if(hibernateCreate){
 			extraProperties.put("hibernate.hbm2ddl.auto", "create");
@@ -158,13 +190,14 @@ public class FhirServerConfigCommon {
 		extraProperties.put("hibernate.cache.use_second_level_cache", "false");
 		extraProperties.put("hibernate.cache.use_structured_entries", "false");
 		extraProperties.put("hibernate.cache.use_minimal_puts", "false");
-		extraProperties.put("hibernate.search.default.directory_provider", "filesystem");
-		extraProperties.put("hibernate.search.model_mapping", LuceneSearchMappingFactory.class.getName());
-		extraProperties.put("hibernate.search.autoregister_listeners", "false");
-		extraProperties.put("hibernate.search.default.indexBase", "./target/lucenefiles");
-		extraProperties.put("hibernate.search.lucene_version", "LUCENE_CURRENT");
-		extraProperties.put("hibernate.search.indexing_strategy", "manual");
-		extraProperties.put("hibernate.search.default.worker.execution", "async");
+		// Hibernate Search 7 equivalents of the former Hibernate Search 5 settings
+		extraProperties.put("hibernate.search.backend.type", "lucene");
+		extraProperties.put("hibernate.search.backend.directory.type", "local-filesystem");
+		extraProperties.put("hibernate.search.backend.analysis.configurer", HapiHSearchAnalysisConfigurers.HapiLuceneAnalysisConfigurer.class.getName());
+		extraProperties.put("hibernate.search.indexing.listeners.enabled", "false");
+		extraProperties.put("hibernate.search.backend.directory.root", "./target/lucenefiles");
+		extraProperties.put("hibernate.search.backend.lucene_version", "LUCENE_CURRENT");
+		extraProperties.put("hibernate.search.indexing.plan.synchronization.strategy", "async");
 
 		return extraProperties;
 	}

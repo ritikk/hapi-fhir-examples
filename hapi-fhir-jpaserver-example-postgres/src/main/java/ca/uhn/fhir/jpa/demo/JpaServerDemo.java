@@ -1,14 +1,14 @@
 package ca.uhn.fhir.jpa.demo;
 
 import ca.uhn.fhir.context.FhirContext;
-import ca.uhn.fhir.jpa.dao.DaoConfig;
-import ca.uhn.fhir.jpa.dao.IFhirSystemDao;
+import ca.uhn.fhir.jpa.api.config.JpaStorageSettings;
+import ca.uhn.fhir.jpa.api.dao.IFhirSystemDao;
+import ca.uhn.fhir.jpa.provider.JpaSystemProvider;
+import ca.uhn.fhir.jpa.provider.TerminologyUploaderProvider;
 import ca.uhn.fhir.jpa.provider.dstu3.JpaConformanceProviderDstu3;
-import ca.uhn.fhir.jpa.provider.dstu3.JpaSystemProviderDstu3;
-import ca.uhn.fhir.jpa.provider.dstu3.TerminologyUploaderProviderDstu3;
 import ca.uhn.fhir.jpa.search.DatabaseBackedPagingProvider;
-import ca.uhn.fhir.jpa.subscription.SubscriptionInterceptorLoader;
-import ca.uhn.fhir.jpa.util.ResourceProviderFactory;
+import ca.uhn.fhir.rest.server.provider.ResourceProviderFactory;
+import ca.uhn.fhir.rest.server.util.ISearchParamRegistry;
 import ca.uhn.fhir.narrative.DefaultThymeleafNarrativeGenerator;
 import ca.uhn.fhir.rest.api.EncodingEnum;
 import ca.uhn.fhir.rest.server.ETagSupportEnum;
@@ -18,7 +18,7 @@ import org.hl7.fhir.dstu3.model.Meta;
 import org.springframework.web.context.ContextLoaderListener;
 import org.springframework.web.context.WebApplicationContext;
 
-import javax.servlet.ServletException;
+import jakarta.servlet.ServletException;
 import java.util.List;
 
 public class JpaServerDemo extends RestfulServer {
@@ -55,7 +55,7 @@ public class JpaServerDemo extends RestfulServer {
 		 * The system provider implements non-resource-type methods, such as
 		 * transaction, and global history.
 		 */
-		registerProviders(myAppCtx.getBean("mySystemProviderDstu3", JpaSystemProviderDstu3.class));
+		registerProviders(myAppCtx.getBean("mySystemProviderDstu3", JpaSystemProvider.class));
 
 		/*
 		 * The conformance provider exports the supported resources, search parameters, etc for
@@ -63,7 +63,7 @@ public class JpaServerDemo extends RestfulServer {
 		 * is a nice addition.
 		 */
 		IFhirSystemDao<org.hl7.fhir.dstu3.model.Bundle, Meta> systemDao = myAppCtx.getBean("mySystemDaoDstu3", IFhirSystemDao.class);
-		JpaConformanceProviderDstu3 confProvider = new JpaConformanceProviderDstu3(this, systemDao, myAppCtx.getBean(DaoConfig.class));
+		JpaConformanceProviderDstu3 confProvider = new JpaConformanceProviderDstu3(this, systemDao, myAppCtx.getBean(JpaStorageSettings.class), myAppCtx.getBean(ISearchParamRegistry.class));
 		confProvider.setImplementationDescription("Example Server");
 		setServerConformanceProvider(confProvider);
 
@@ -94,10 +94,10 @@ public class JpaServerDemo extends RestfulServer {
 		setPagingProvider(myAppCtx.getBean(DatabaseBackedPagingProvider.class));
 
 		/*
-		 * Register interceptors for the server based on DaoConfig.getSupportedSubscriptionTypes()
+		 * Subscription processing is configured through SubscriptionSettings in HAPI FHIR 8.x
+		 * (the SubscriptionInterceptorLoader from older releases no longer exists). No subscription
+		 * channel types are enabled by this example, matching its previous behaviour.
 		 */
-		SubscriptionInterceptorLoader subscriptionInterceptorLoader = myAppCtx.getBean(SubscriptionInterceptorLoader.class);
-		subscriptionInterceptorLoader.registerInterceptors();
 
 		/*
 		 * If you are hosting this server at a specific DNS name, the server will try to 
@@ -114,7 +114,7 @@ public class JpaServerDemo extends RestfulServer {
 		 * so it is a potential security vulnerability. Consider using an AuthorizationInterceptor
 		 * with this feature.
 		 */
-		registerProvider(myAppCtx.getBean(TerminologyUploaderProviderDstu3.class));
+		registerProvider(myAppCtx.getBean(TerminologyUploaderProvider.class));
 	}
 
 }

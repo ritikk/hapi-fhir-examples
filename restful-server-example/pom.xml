@@ -53,7 +53,8 @@
 			<artifactId>hapi-fhir-testpage-overlay</artifactId>
 			<version>${project.parent.version}</version>
 			<classifier>classes</classifier>
-			<scope>provided</scope>		
+			<!-- compile scope so that the transitive dependencies of the FHIR Tester (webjars, HFQL, ...) are packaged -->
+			<scope>compile</scope>		
 		</dependency>
 
 		<!-- 

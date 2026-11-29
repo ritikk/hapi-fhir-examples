@@ -1,19 +1,16 @@
 package ca.uhn.fhir.jpa.demo;
 
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.Map;
-
-import javax.servlet.FilterRegistration;
-import javax.servlet.ServletContext;
-import javax.servlet.ServletException;
-import javax.servlet.ServletRegistration;
+import jakarta.servlet.FilterRegistration;
+import jakarta.servlet.ServletContext;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.ServletRegistration;
 
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.web.WebApplicationInitializer;
 import org.springframework.web.context.ContextLoaderListener;
 import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
+import org.springframework.web.filter.DelegatingFilterProxy;
 import org.springframework.web.servlet.DispatcherServlet;
 
 /**
@@ -54,21 +51,9 @@ public class WebInitializer implements WebApplicationInitializer {
 		fhirServlet.setLoadOnStartup(1);
 		fhirServlet.addMapping(props.getJpaDemoMapping());
 
-		FilterRegistration.Dynamic corsFilter = container.addFilter("CORS Filter", "org.ebaysf.web.cors.CORSFilter");
+		// CORS is handled by the Spring "corsFilter" bean (see FhirServerConfigCommon.getCorsFilter())
+		FilterRegistration.Dynamic corsFilter = container.addFilter("CORS Filter", new DelegatingFilterProxy("corsFilter"));
 		corsFilter.addMappingForUrlPatterns(null, false, "/*");
-		Map<String, String> corsMap = Collections.unmodifiableMap(new HashMap<String, String>() {
-			{
-				put("cors.allowed.origins", "*");
-				put("cors.allowed.methods", "GET,POST,PUT,DELETE,OPTIONS");
-				put("cors.allowed.headers",
-						"X-FHIR-Starter,Origin,Accept,X-Requested-With,Content-Type,Access-Control-Request-Method,Access-Control-Request-Headers");
-				put("cors.exposed.headers", "Location,Content-Location");
-				put("cors.support.credentials", "true");
-				put("cors.logging.enabled", "true");
-				put("cors.preflight.maxage", "300");
-			}
-		});
-		corsFilter.setInitParameters(corsMap);
 	}
 
 }
