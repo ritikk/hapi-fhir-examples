@@ -22,10 +22,10 @@ import java.net.URI;
 import java.util.EnumSet;
 import java.util.List;
 
-import javax.servlet.DispatcherType;
+import jakarta.servlet.DispatcherType;
 
 import org.eclipse.jetty.server.Server;
-import org.eclipse.jetty.servlet.ServletContextHandler;
+import org.eclipse.jetty.ee10.servlet.ServletContextHandler;
 import org.slf4j.bridge.SLF4JBridgeHandler;
 
 import com.google.common.collect.Lists;
@@ -63,7 +63,8 @@ public class GuiceJersey2ServletContextListener extends GuiceServletContextListe
 
 		final Server server = new Server(8080);
 
-		final ServletContextHandler sch = new ServletContextHandler(server, "/");
+		final ServletContextHandler sch = new ServletContextHandler("/");
+		server.setHandler(sch);
 		sch.addEventListener(new GuiceJersey2ServletContextListener());
 		sch.addFilter(GuiceFilter.class, "/*", EnumSet.of(DispatcherType.REQUEST));
 		server.start();
