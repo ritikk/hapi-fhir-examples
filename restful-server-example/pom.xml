@@ -8,7 +8,8 @@
 	<parent>
 		<groupId>ca.uhn.hapi.fhir</groupId>
 		<artifactId>hapi-fhir</artifactId>
-		<version>5.6.0-PRE1-SNAPSHOT</version>
+		<version>8.12.1</version>
+		<relativePath/>
 	</parent>
 	
 	<artifactId>restful-server-example</artifactId>
@@ -16,15 +17,22 @@
 
 	<name>HAPI FHIR Sample RESTful Server</name>
 
-	<repositories>
-		<repository>
-			<id>oss-snapshots</id>
-			<snapshots>
-				<enabled>true</enabled>
-			</snapshots>
-			<url>https://oss.sonatype.org/content/repositories/snapshots/</url>
-		</repository>
-	</repositories>
+	<dependencyManagement>
+		<dependencies>
+			<!-- Overrides of the versions managed by the HAPI FHIR parent (2.21.6), which have known vulnerabilities
+				(jackson-databind: CVE-2026-91776, CVE-2026-91777; jackson-core: CVE-2026-89407, CVE-2026-89425) -->
+			<dependency>
+				<groupId>com.fasterxml.jackson.core</groupId>
+				<artifactId>jackson-databind</artifactId>
+				<version>2.21.9</version>
+			</dependency>
+			<dependency>
+				<groupId>com.fasterxml.jackson.core</groupId>
+				<artifactId>jackson-core</artifactId>
+				<version>2.21.9</version>
+			</dependency>
+		</dependencies>
+	</dependencyManagement>
 
 	<dependencies>
 
@@ -32,37 +40,38 @@
 		<dependency>
 			<groupId>ca.uhn.hapi.fhir</groupId>
 			<artifactId>hapi-fhir-base</artifactId>
-			<version>${parent.version}</version>
+			<version>${project.parent.version}</version>
 		</dependency>
 		
 		<!-- Include the HAPI server framework -->
 		<dependency>
 			<groupId>ca.uhn.hapi.fhir</groupId>
 			<artifactId>hapi-fhir-server</artifactId>
-			<version>${parent.version}</version>
+			<version>${project.parent.version}</version>
 		</dependency>
 
 		<!-- At least one "structures" JAR must also be included -->
 		<dependency>
 			<groupId>ca.uhn.hapi.fhir</groupId>
 			<artifactId>hapi-fhir-structures-dstu2</artifactId>
-			<version>${parent.version}</version>
+			<version>${project.parent.version}</version>
 		</dependency>
 
 		<!-- This dependency is used for the "FHIR Tester" web app overlay -->
 		<dependency>
 			<groupId>ca.uhn.hapi.fhir</groupId>
 			<artifactId>hapi-fhir-testpage-overlay</artifactId>
-			<version>${parent.version}</version>
+			<version>${project.parent.version}</version>
 			<type>war</type>
 			<scope>provided</scope>		
 		</dependency>
 		<dependency>
 			<groupId>ca.uhn.hapi.fhir</groupId>
 			<artifactId>hapi-fhir-testpage-overlay</artifactId>
-			<version>${parent.version}</version>
+			<version>${project.parent.version}</version>
 			<classifier>classes</classifier>
-			<scope>provided</scope>		
+			<!-- compile scope so that the transitive dependencies of the FHIR Tester (webjars, HFQL, ...) are packaged -->
+			<scope>compile</scope>		
 		</dependency>
 
 		<!-- 
@@ -84,8 +93,8 @@
 
 		<!-- Needed for JEE/Servlet support -->
 		<dependency>
-			<groupId>javax.servlet</groupId>
-			<artifactId>javax.servlet-api</artifactId>
+			<groupId>jakarta.servlet</groupId>
+			<artifactId>jakarta.servlet-api</artifactId>
 			<scope>provided</scope>
 		</dependency>
 
@@ -123,8 +132,9 @@
 		<pluginManagement>
 			<plugins>
 				<plugin>
-					<groupId>org.eclipse.jetty</groupId>
-					<artifactId>jetty-maven-plugin</artifactId>
+					<groupId>org.eclipse.jetty.ee10</groupId>
+					<artifactId>jetty-ee10-maven-plugin</artifactId>
+					<version>${jetty_version}</version>
 				</plugin>
 			</plugins>
 		</pluginManagement>
@@ -137,8 +147,7 @@
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-compiler-plugin</artifactId>
 				<configuration>
-					<source>1.7</source>
-					<target>1.7</target>
+					<release>17</release>
 				</configuration>
 			</plugin>
 			

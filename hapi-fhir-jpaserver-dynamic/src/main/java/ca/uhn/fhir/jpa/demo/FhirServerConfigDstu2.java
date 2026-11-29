@@ -1,25 +1,35 @@
 package ca.uhn.fhir.jpa.demo;
 
-import javax.persistence.EntityManagerFactory;
+import jakarta.persistence.EntityManagerFactory;
 import javax.sql.DataSource;
 
 import ca.uhn.fhir.rest.server.interceptor.LoggingInterceptor;
 import ca.uhn.fhir.rest.server.interceptor.ResponseHighlighterInterceptor;
-import org.springframework.beans.factory.annotation.Autowire;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.PropertySource;
 import org.springframework.context.annotation.PropertySources;
 import org.springframework.core.env.Environment;
 import org.springframework.orm.jpa.JpaTransactionManager;
 import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
+import org.springframework.web.filter.CorsFilter;
 
-import ca.uhn.fhir.jpa.config.BaseJavaConfigDstu2;
-import ca.uhn.fhir.jpa.dao.DaoConfig;
+import ca.uhn.fhir.context.FhirContext;
+import ca.uhn.fhir.jpa.api.config.JpaStorageSettings;
+import ca.uhn.fhir.batch2.jobs.config.Batch2JobsConfig;
+import ca.uhn.fhir.jpa.api.config.ThreadPoolFactoryConfig;
+import ca.uhn.fhir.jpa.batch2.JpaBatch2Config;
+import ca.uhn.fhir.jpa.config.HapiJpaConfig;
+import ca.uhn.fhir.jpa.config.JpaDstu2Config;
+import ca.uhn.fhir.jpa.model.config.PartitionSettings;
+import ca.uhn.fhir.jpa.model.config.SubscriptionSettings;
+import ca.uhn.fhir.jpa.searchparam.submit.config.SearchParamSubmitterConfig;
+import ca.uhn.fhir.jpa.subscription.channel.config.SubscriptionChannelConfig;
 import ca.uhn.fhir.jpa.util.SubscriptionsRequireManualActivationInterceptorDstu2;
-import ca.uhn.fhir.rest.server.interceptor.IServerInterceptor;
 
 
 /**
@@ -48,7 +58,9 @@ import ca.uhn.fhir.rest.server.interceptor.IServerInterceptor;
 @PropertySources({ 
 	@PropertySource("classpath:config/dstu2/immutable.properties"),
 	@PropertySource("classpath:config/dstu2/app_${ENV:local}.properties") })
-public class FhirServerConfigDstu2 extends BaseJavaConfigDstu2 {
+@Import({ JpaDstu2Config.class, HapiJpaConfig.class, JpaBatch2Config.class, Batch2JobsConfig.class,
+	SubscriptionChannelConfig.class, SearchParamSubmitterConfig.class, ThreadPoolFactoryConfig.class })
+public class FhirServerConfigDstu2 {
 
 	private static final org.slf4j.Logger logger = org.slf4j.LoggerFactory.getLogger(FhirServerConfigDstu2.class);
 	
@@ -60,7 +72,7 @@ public class FhirServerConfigDstu2 extends BaseJavaConfigDstu2 {
 	 */
 	@SuppressWarnings("deprecation")
 	@Bean
-	public DaoConfig daoConfig() {
+	public JpaStorageSettings daoConfig() {
 	return FhirServerConfigCommon.getDaoConfig();
 	}
 
@@ -75,10 +87,27 @@ public class FhirServerConfigDstu2 extends BaseJavaConfigDstu2 {
 		return FhirServerConfigCommon.getDataSource(env);
 	}
 
-	@Override
 	@Bean
-	public LocalContainerEntityManagerFactoryBean entityManagerFactory() {
-		return FhirServerConfigCommon.getEntityManagerFactory(env, dataSource(), fhirContextDstu2());
+	public PartitionSettings partitionSettings() {
+		return FhirServerConfigCommon.getPartitionSettings();
+	}
+
+	@Bean
+	public SubscriptionSettings subscriptionSettings() {
+		return FhirServerConfigCommon.getSubscriptionSettings();
+	}
+
+	@Bean
+	public LocalContainerEntityManagerFactoryBean entityManagerFactory(ConfigurableListableBeanFactory theBeanFactory, FhirContext theFhirContext) {
+		return FhirServerConfigCommon.getEntityManagerFactory(env, dataSource(), theFhirContext, theBeanFactory, daoConfig());
+	}
+
+	/**
+	 * Cross Origin Resource Sharing (CORS) support, registered by {@link WebInitializer}
+	 */
+	@Bean
+	public CorsFilter corsFilter() {
+		return FhirServerConfigCommon.getCorsFilter();
 	}
 
 
@@ -94,13 +123,13 @@ public class FhirServerConfigDstu2 extends BaseJavaConfigDstu2 {
 	 * This interceptor adds some pretty syntax highlighting in responses when a browser is detected
 	 * @return
 	 */
-	@Bean(autowire = Autowire.BY_TYPE)
+	@Bean
 	public ResponseHighlighterInterceptor responseHighlighterInterceptor() {
 		return FhirServerConfigCommon.getResponseHighlighterInterceptor();
 	}
 
-	@Bean(autowire = Autowire.BY_TYPE)
-	public IServerInterceptor subscriptionSecurityInterceptor() {
+	@Bean
+	public SubscriptionsRequireManualActivationInterceptorDstu2 subscriptionSecurityInterceptor() {
 		String stuVersion = (env.getProperty(Utils.STU_VERSION) == null)?Utils.DSTU2:env.getProperty(Utils.STU_VERSION) ;
 		logger.info("-------STU_VERSION: " + stuVersion);
 		SubscriptionsRequireManualActivationInterceptorDstu2 interceptor = new SubscriptionsRequireManualActivationInterceptorDstu2();

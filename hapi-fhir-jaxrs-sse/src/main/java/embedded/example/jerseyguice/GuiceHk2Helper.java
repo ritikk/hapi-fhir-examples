@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.glassfish.hk2.api.ServiceLocator;
+import org.glassfish.jersey.internal.inject.InjectionManager;
 import org.glassfish.jersey.server.ResourceConfig;
 import org.glassfish.jersey.server.spi.Container;
 import org.glassfish.jersey.server.spi.ContainerLifecycleListener;
@@ -72,7 +73,7 @@ public abstract class GuiceHk2Helper extends ServletModule {
 				sb.append(pkg);
 			}
 			final Map<String, String> params = new HashMap<>();
-			params.put("javax.ws.rs.Application", GuiceResourceConfig.class.getCanonicalName());
+			params.put("jakarta.ws.rs.Application", GuiceResourceConfig.class.getCanonicalName());
 			if (sb.length() > 0) {
 				params.put("jersey.config.server.provider.packages", sb.toString());
 			}
@@ -112,7 +113,8 @@ class GuiceResourceConfig extends ResourceConfig {
 			@Override
 			public void onStartup(final Container container) {
 				final ServletContainer servletContainer = (ServletContainer) container;
-				final ServiceLocator serviceLocator = container.getApplicationHandler().getServiceLocator();
+				final InjectionManager injectionManager = container.getApplicationHandler().getInjectionManager();
+				final ServiceLocator serviceLocator = injectionManager.getInstance(ServiceLocator.class);
 				GuiceBridge.getGuiceBridge().initializeGuiceBridge(serviceLocator);
 				final GuiceIntoHK2Bridge guiceBridge = serviceLocator.getService(GuiceIntoHK2Bridge.class);
 				final Injector injector = (Injector) servletContainer.getServletContext()

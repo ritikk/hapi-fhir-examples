@@ -8,7 +8,7 @@ import ca.uhn.fhir.rest.client.interceptor.LoggingInterceptor;
 import ca.uhn.fhir.rest.server.IResourceProvider;
 import ca.uhn.fhir.test.utilities.JettyUtil;
 import org.eclipse.jetty.server.Server;
-import org.eclipse.jetty.webapp.WebAppContext;
+import org.eclipse.jetty.ee10.webapp.WebAppContext;
 import org.hl7.fhir.dstu3.model.*;
 import org.hl7.fhir.instance.model.api.IBaseResource;
 import org.junit.jupiter.api.*; import static org.hamcrest.MatcherAssert.assertThat;
@@ -45,7 +45,7 @@ public class CdsExampleTests {
 		WebAppContext webAppContext = new WebAppContext();
 		webAppContext.setContextPath("/hapi-fhir-jpaserver-cds");
 		webAppContext.setDescriptor(path + "/src/main/webapp/WEB-INF/web.xml");
-		webAppContext.setResourceBase(path + "/target/hapi-fhir-jpaserver-cds");
+		webAppContext.setBaseResourceAsString(path + "/target/hapi-fhir-jpaserver-cds");
 		webAppContext.setParentLoaderPriority(true);
 
 		ourServer.setHandler(webAppContext);
