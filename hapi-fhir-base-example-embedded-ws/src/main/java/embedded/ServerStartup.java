@@ -2,11 +2,11 @@ package embedded;
 
 import java.util.EnumSet;
 
-import javax.servlet.DispatcherType;
+import jakarta.servlet.DispatcherType;
 
 import org.eclipse.jetty.server.Server;
-import org.eclipse.jetty.servlet.DefaultServlet;
-import org.eclipse.jetty.servlet.ServletContextHandler;
+import org.eclipse.jetty.ee10.servlet.DefaultServlet;
+import org.eclipse.jetty.ee10.servlet.ServletContextHandler;
 import org.slf4j.bridge.SLF4JBridgeHandler;
 
 import com.google.inject.servlet.GuiceFilter;
@@ -19,7 +19,8 @@ public class ServerStartup {
 		SLF4JBridgeHandler.install();
 		
 		final Server server = new Server(9090);
-		final ServletContextHandler sch = new ServletContextHandler(server, "/");
+		final ServletContextHandler sch = new ServletContextHandler("/");
+		server.setHandler(sch);
 		sch.addEventListener(new ContextListener());
 		sch.addFilter(GuiceFilter.class, "/*", EnumSet.of(DispatcherType.REQUEST));
 		sch.addServlet(DefaultServlet.class, "/");

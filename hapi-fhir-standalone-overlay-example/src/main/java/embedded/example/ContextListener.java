@@ -1,18 +1,32 @@
 package embedded.example;
 
-import javax.inject.Singleton;
-import javax.servlet.ServletContextEvent;
+import java.util.Map;
 
-import org.ebaysf.web.cors.CORSFilter;
+import jakarta.inject.Singleton;
+import jakarta.servlet.ServletContextEvent;
+
+import org.eclipse.jetty.ee10.servlets.CrossOriginFilter;
 import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
 import org.springframework.web.servlet.DispatcherServlet;
 
 import com.google.inject.Guice;
 import com.google.inject.Injector;
 import com.google.inject.servlet.GuiceServletContextListener;
-import com.sun.jersey.guice.JerseyServletModule;
+import com.google.inject.servlet.ServletModule;
 
 public class ContextListener extends GuiceServletContextListener {
+
+	/**
+	 * CORS settings equivalent to the defaults of the previously used
+	 * (javax-only) org.ebaysf.web.cors.CORSFilter.
+	 */
+	private static final Map<String, String> CORS_PARAMS = Map.of(
+			CrossOriginFilter.ALLOWED_ORIGINS_PARAM, "*",
+			CrossOriginFilter.ALLOWED_METHODS_PARAM, "GET,POST,HEAD,OPTIONS",
+			CrossOriginFilter.ALLOWED_HEADERS_PARAM,
+			"Origin,Accept,X-Requested-With,Content-Type,Access-Control-Request-Method,Access-Control-Request-Headers",
+			CrossOriginFilter.ALLOW_CREDENTIALS_PARAM, "true",
+			CrossOriginFilter.PREFLIGHT_MAX_AGE_PARAM, "1800");
 
 	static String username;
 	static String password; 
@@ -35,7 +49,7 @@ public class ContextListener extends GuiceServletContextListener {
 
 	@Override
 	protected Injector getInjector() {
-		return Guice.createInjector(new JerseyServletModule() {
+		return Guice.createInjector(new ServletModule() {
 
 			@Override
 			protected void configureServlets() {
@@ -43,8 +57,8 @@ public class ContextListener extends GuiceServletContextListener {
 				AnnotationConfigWebApplicationContext webApp = new AnnotationConfigWebApplicationContext();
 				webApp.setConfigLocation(FhirTesterConfig.class.getName());
 				serve("/*").with(new DispatcherServlet(webApp));
-				bind(CORSFilter.class).in(Singleton.class);
-				filter("/*").through(CORSFilter.class);
+				bind(CrossOriginFilter.class).in(Singleton.class);
+				filter("/*").through(CrossOriginFilter.class, CORS_PARAMS);
 			}
 		});
 	}
