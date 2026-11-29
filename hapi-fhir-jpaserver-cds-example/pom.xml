@@ -23,6 +23,23 @@
 		<derby_version>10.16.1.1</derby_version>
 	</properties>
 
+	<dependencyManagement>
+		<dependencies>
+			<!-- Overrides of the versions managed by the HAPI FHIR parent (2.21.6), which have known vulnerabilities
+				(jackson-databind: CVE-2026-91776, CVE-2026-91777; jackson-core: CVE-2026-89407, CVE-2026-89425) -->
+			<dependency>
+				<groupId>com.fasterxml.jackson.core</groupId>
+				<artifactId>jackson-databind</artifactId>
+				<version>2.21.9</version>
+			</dependency>
+			<dependency>
+				<groupId>com.fasterxml.jackson.core</groupId>
+				<artifactId>jackson-core</artifactId>
+				<version>2.21.9</version>
+			</dependency>
+		</dependencies>
+	</dependencyManagement>
+
 	<dependencies>
 
 		<dependency>
