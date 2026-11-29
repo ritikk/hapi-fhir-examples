@@ -2,7 +2,7 @@ package ca.uhn.fhir.jpa.cds.example;
 
 import org.opencds.cqf.servlet.BaseServlet;
 
-import javax.servlet.ServletException;
+import jakarta.servlet.ServletException;
 
 public class CdsServerExample extends BaseServlet {
 
